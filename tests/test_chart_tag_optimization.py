@@ -4,20 +4,20 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from astrbot_plugin_maimaidx.libraries.chart_tags.auto_tagger import LocalChartCatalog, _select_model_tags
-from astrbot_plugin_maimaidx.libraries.chart_tags.training_dataset import (
+from astrbot_plugin_maimai.libraries.chart_tags.auto_tagger import LocalChartCatalog, _select_model_tags
+from astrbot_plugin_maimai.libraries.chart_tags.training_dataset import (
     _assert_model_quality,
     _ensure_training_label_coverage,
     _supervision_matrix,
     _target_matrix,
 )
-from astrbot_plugin_maimaidx.libraries.chart_tags.constants import ALLOWED_TAGS
-from astrbot_plugin_maimaidx.libraries.chart_tags.local.maidata_parser import (
+from astrbot_plugin_maimai.libraries.chart_tags.constants import ALLOWED_TAGS
+from astrbot_plugin_maimai.libraries.chart_tags.local.maidata_parser import (
     MaidataChart,
     NoteEvent,
     parse_maidata_metadata,
 )
-from astrbot_plugin_maimaidx.libraries.chart_tags.local.structure_tagger import (
+from astrbot_plugin_maimai.libraries.chart_tags.local.structure_tagger import (
     extract_features,
     extract_features_with_windows,
 )

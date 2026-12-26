@@ -7,7 +7,7 @@ _✨ 舞萌 DX · 查歌查分 · B50 · 推分成长 · 成绩同步 ✨_
 [![License](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 [![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![AstrBot](https://img.shields.io/badge/AstrBot-Plugin-orange.svg)](https://github.com/AstrBotDevs/AstrBot)
-[![Version](https://img.shields.io/badge/Version-2.5.0-brightgreen.svg)](https://github.com/BCXW-0/astrbot_plugin_maimai)
+[![Version](https://img.shields.io/badge/Version-2.5.1-brightgreen.svg)](https://github.com/BCXW-0/astrbot_plugin_maimai)
 [![GitHub](https://img.shields.io/badge/作者-BCXW--0-blue)](https://github.com/BCXW-0)
 
 </div>
@@ -28,6 +28,7 @@ _✨ 舞萌 DX · 查歌查分 · B50 · 推分成长 · 成绩同步 ✨_
 - `2.2.0`：按 XLS 规则全量重算 12.6 - 15.0 谱面，训练本地模型；标签按请求从 Levels 直接分析，不再保存运行时标签库，并新增插件日志模块
 - `2.3.0`：清理不再维护的成长辅助、目标查询和本地记录功能，保留吃分推荐的目标 Rating 参数
 - `2.4.0`：优化谱面标签的增量索引、特征复用、轻量检索、B50 后台分析和任务缓存；不改变现有指令、WebUI 操作或输出字段
+- `2.5.1` 将目标筛选和推荐理由统一到理论总分增量。例如旧谱已占 300 分、B35 最低 280 分、SSS+ 可得 310 分，这首歌最多增加 10 分。未上榜的谱面在分区已满时按替换最低分计算，未满时按新增席位计算。以上只考虑当次 B50 快照，实际成绩仍取决于达成率。
 - `2.5.0`：优化打标签模型，提高准确率；增加双模型一致与联网来源门禁，并将未被五标签展示槽位截断的 XLS 候选作为弱监督，减少标签缺失；收紧协调/留尾泛化候选，补齐定拍与局部定位候选，运行时优先保留高置信时序标签并避免空结果
 
 > 纯净仓库不含完整 `static/mai/` 资源包，部署后需自备静态资源并执行初始化。

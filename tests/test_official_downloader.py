@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from astrbot_plugin_maimaidx.libraries.chart_tags import official_downloader
+from astrbot_plugin_maimai.libraries.chart_tags import official_downloader
 
 
 class OfficialChartDownloaderProgressTest(unittest.TestCase):

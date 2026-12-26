@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import unittest
 
-from astrbot_plugin_maimaidx.libraries.chart_tags.model_consensus import (
+from astrbot_plugin_maimai.libraries.chart_tags.model_consensus import (
     CURRENT_DIALOGUE_MODEL_ID,
     DEFAULT_ASTRBOT_PROVIDER_ID,
     compare_model_results,

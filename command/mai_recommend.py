@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import asyncio
 import re
-import math
 import random
 from typing import Any
 
@@ -10,6 +9,7 @@ import astrbot.api.message_components as Comp
 from astrbot.api.event import AstrMessageEvent
 
 from .. import log
+from ..libraries.rating_gain import rating_gain, sssp_rating
 from ..command.mai_base import convert_message_segment_to_chain, extract_at_qqid
 from ..libraries.chart_tags.lookup import analyze_chart_runtime
 from ..libraries.chart_tags.rule_tags import filter_allowed_tags, tag_weight
@@ -29,10 +29,6 @@ RECOMMEND_RANDOM_POOL_MAX_SIZE = 10
 RECOMMEND_POOL_WEIGHT_STEP = 0.4
 AVOID_RECOMMEND_POOL_WEIGHT_STEP = 1.0
 _RECOMMEND_SEMAPHORE = asyncio.Semaphore(RECOMMEND_CONCURRENCY_LIMIT)
-
-
-def _sssp_rating(ds: float) -> int:
-    return math.floor(float(ds) * SSSP_RATING_FACTOR)
 
 
 def _fit_diff(music: Any, level_index: int) -> float | None:
@@ -87,13 +83,13 @@ def _is_sssp_in_b50(chart: Any) -> bool:
 
 def _sort_key(candidate: dict[str, Any]) -> tuple[float, bool, float, float, float, str]:
     actual_fit_delta = candidate.get("actual_fit_delta")
-    floor_margin = candidate.get("floor_margin")
+    gain = candidate.get("rating_gain")
     return (
         -float(candidate.get("tag_overlap", 0)),
         actual_fit_delta is None,
         -(float(actual_fit_delta) if actual_fit_delta is not None else 0.0),
         float(candidate["ds"]),
-        -(float(floor_margin) if floor_margin is not None else 0.0),
+        -(float(gain) if gain is not None else 0.0),
         str(candidate["title"]),
     )
 
@@ -213,10 +209,11 @@ def _collect_candidates(user: Any) -> tuple[list[dict[str, Any]], dict[str, Any]
     base_ds_min, ds_max = _rating_range(rating)
     b35_floor, b35_full = _bucket_floor(b35, 35)
     b15_floor, b15_full = _bucket_floor(b15, 15)
-    b35_ds_min = max(base_ds_min, _floor_ds_min(b35_floor))
-    b15_ds_min = max(base_ds_min, _floor_ds_min(b15_floor))
+    b35_ds_min = max(base_ds_min, _floor_ds_min(b35_floor if b35_full else 0))
+    b15_ds_min = max(base_ds_min, _floor_ds_min(b15_floor if b15_full else 0))
     b35_keys = {_chart_key(chart) for chart in b35}
     b15_keys = {_chart_key(chart) for chart in b15}
+    personal = {_chart_key(c): int(getattr(c, "ra", 0) or 0) for c in [*b35, *b15]}
     sssp_b50_keys = {_chart_key(chart) for chart in [*b35, *b15] if _is_sssp_in_b50(chart)}
     result = []
 
@@ -238,14 +235,10 @@ def _collect_candidates(user: Any) -> tuple[list[dict[str, Any]], dict[str, Any]
             if not ds_min <= ds <= ds_max:
                 continue
 
-            sssp_ra = _sssp_rating(ds)
-
-            # 2. 只有 SSS+ 理论单曲 Rating 能超过对应 B35/B15 地板时才继续。
-            if floor > 0 and sssp_ra <= floor:
-                continue
-
-            # 4. 已经以 SSS+ 出现在 B50 中的谱面不再推荐。
-            if key in sssp_b50_keys:
+            # A chart already in the list replaces its own score, never another song.
+            sssp_ra = sssp_rating(ds)
+            gain, basis = rating_gain(sssp_ra, personal.get(key), floor, bucket_full)
+            if not gain or key in sssp_b50_keys:
                 continue
 
             fit = _fit_diff(music, level_index)
@@ -268,7 +261,8 @@ def _collect_candidates(user: Any) -> tuple[list[dict[str, Any]], dict[str, Any]
                 "ds_min": ds_min,
                 "ds_max": ds_max,
                 "sssp_ra": sssp_ra,
-                "floor_margin": sssp_ra - floor,
+                "rating_gain": gain,
+                "gain_basis": basis,
             }
             result.append(candidate)
 
@@ -310,13 +304,13 @@ def _filter_by_target(candidates: list[dict[str, Any]], current: int, target: in
     if target <= current:
         return candidates
     need = target - current
-    # 优先保留单曲 SSS+ 相对地板提升足够、或至少有正提升的候选
-    boosted = [c for c in candidates if int(c.get("floor_margin") or 0) > 0]
+    # 优先保留单曲 SSS+ 对总分的理论提升足够、或至少有正提升的候选
+    boosted = [c for c in candidates if int(c.get("rating_gain") or 0) > 0]
     if not boosted:
         return candidates
     # 若需求很大，优先高提升；否则保留全部正提升
     if need >= 50:
-        strong = [c for c in boosted if int(c.get("floor_margin") or 0) >= max(5, need // 20)]
+        strong = [c for c in boosted if int(c.get("rating_gain") or 0) >= max(5, need // 20)]
         return strong or boosted
     return boosted
 
@@ -414,7 +408,7 @@ async def _recommend_handler(event: AstrMessageEvent, avoid: bool):
                 f'吃粪推荐：{candidate["title"]} [{candidate["level"]} / {candidate["ds"]}]\n'
                 f'当前 Rating：{meta["rating"]}，推荐定数区间：{candidate["ds_min"]:.2f} - {candidate["ds_max"]:.2f}\n'
                 f'参考分区：{candidate["bucket"]}，{floor_text}\n'
-                f'SSS+ 理论单曲 Rating：{candidate["sssp_ra"]}（高出地板 {candidate["floor_margin"]}）\n'
+                f'SSS+ 理论单曲 Rating：{candidate["sssp_ra"]}（{candidate["gain_basis"]}，理论可提升 +{candidate["rating_gain"]}）\n'
                 f'实际定数：{candidate["ds"]}，拟合定数：{fit_text}，拟合-实际：{fit_actual_delta_text}\n'
                 f'候选池：前 {_pool_size(candidates)} 首中加权随机，第 {_candidate_rank(candidates, candidate)} 位\n'
                 f'谱面标签：{tags_text}\n'
@@ -425,9 +419,9 @@ async def _recommend_handler(event: AstrMessageEvent, avoid: bool):
                 f'推荐吃分：{candidate["title"]} [{candidate["level"]} / {candidate["ds"]}]\n'
                 f'当前 Rating：{meta["rating"]}' + (f'，目标 {meta["target_rating"]}' if meta.get('target_rating') else '') + f'，推荐定数区间：{candidate["ds_min"]:.2f} - {candidate["ds_max"]:.2f}\n'
                 f'推荐分区：{candidate["bucket"]}，{floor_text}\n'
-                f'SSS+ 理论单曲 Rating：{candidate["sssp_ra"]}（高出地板 {candidate["floor_margin"]}）\n'
+                f'SSS+ 理论单曲 Rating：{candidate["sssp_ra"]}（{candidate["gain_basis"]}，理论可提升 +{candidate["rating_gain"]}）\n'
                 f'实际定数：{candidate["ds"]}，拟合定数：{fit_text}，实际-拟合：{actual_fit_delta_text}\n'
-                f'候选池：前 {_pool_size(candidates)} 首中随机，第 {_candidate_rank(candidates, candidate)} 位\n'
+                f'候选池：前 {_pool_size(candidates)} 首中加权随机，第 {_candidate_rank(candidates, candidate)} 位\n'
                 f'谱面标签：{tags_text}\n'
                 f'b50倾向：{tendency_text}'
             )

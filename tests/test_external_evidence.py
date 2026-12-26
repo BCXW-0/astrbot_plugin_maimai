@@ -1,6 +1,6 @@
 import unittest
 
-from astrbot_plugin_maimaidx.libraries.chart_tags.external_evidence import _difficulty_matches, _overlap, _search_results
+from astrbot_plugin_maimai.libraries.chart_tags.external_evidence import _difficulty_matches, _overlap, _search_results
 
 
 class ExternalEvidenceTest(unittest.TestCase):
